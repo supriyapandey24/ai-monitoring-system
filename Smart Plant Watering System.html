@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Smart Plant Watering System</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3ea;--card:#fbfdf8;--ink:#1d2b22;--mute:#5d6f63;--line:#d3ddcc;--water:#1f7fb8;--leaf:#2f7a4a;--warn:#c4631a;--bad:#b3261e;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a15;--card:#1a251d;--ink:#e4efe6;--mute:#93a69a;--line:#2b3b30;--water:#5ab6e8;--leaf:#6cc78b;--warn:#f0a35c;--bad:#ff8a80}}
+:root[data-theme="dark"]{--bg:#121a15;--card:#1a251d;--ink:#e4efe6;--mute:#93a69a;--line:#2b3b30;--water:#5ab6e8;--leaf:#6cc78b;--warn:#f0a35c;--bad:#ff8a80}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.45 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;margin-bottom:18px}
+h1{margin:0;font-weight:800;font-size:clamp(26px,5vw,40px);letter-spacing:-.02em}
+h2{margin:0 0 10px;font-size:17px;font-weight:600}
+.sub{color:var(--mute);margin:2px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.env{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.env .card{padding:12px 14px}
+.env b{display:block;font-size:26px;font-weight:800;letter-spacing:-.02em}
+.env span{color:var(--mute);font-size:13px}
+.zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px}
+.zone{border-radius:14px;position:relative;overflow:hidden}
+.zone .name{font-weight:600}
+.zone .plant{color:var(--mute);font-size:13px}
+.gauge{height:90px;border:1px solid var(--line);border-radius:10px;margin:10px 0;position:relative;overflow:hidden;background:var(--bg)}
+.fill{position:absolute;left:0;right:0;bottom:0;background:var(--water);opacity:.85;transition:height .6s}
+.gauge .tick{position:absolute;left:0;right:0;border-top:2px dashed var(--warn)}
+.gauge .pct{position:absolute;inset:0;display:grid;place-items:center;font-size:28px;font-weight:800;mix-blend-mode:normal;text-shadow:0 0 6px var(--card)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.badge{font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
+.badge.on{background:var(--water);border-color:var(--water);color:#fff}
+.badge.dry{border-color:var(--warn);color:var(--warn)}
+button{font:inherit;font-weight:600;padding:8px 14px;border-radius:9px;border:1px solid var(--leaf);background:var(--leaf);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--leaf)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
+.set label{display:flex;justify-content:space-between;gap:10px;margin:10px 0 2px;font-size:14px}
+.set input[type=range]{width:100%;accent-color:var(--leaf)}
+.tank{height:14px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden;margin:6px 0}
+.tank i{display:block;height:100%;background:var(--water);transition:width .6s}
+.chart{overflow-x:auto}
+svg{display:block;width:100%;min-width:420px;height:auto}
+ul{list-style:none;margin:0;padding:0;max-height:230px;overflow:auto;font-size:13px}
+li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:10px}
+li time{color:var(--mute);flex:none}
+.alert{background:color-mix(in srgb,var(--bad) 12%,var(--card));border-color:var(--bad);margin-bottom:12px;display:none}
+.alert.show{display:block}
+#chat{max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-top:8px}
+#chat div{padding:8px 12px;border-radius:12px;max-width:88%;white-space:pre-wrap}
+#chat .u{align-self:flex-end;background:var(--leaf);color:#fff}
+#chat .a{align-self:flex-start;background:var(--bg);border:1px solid var(--line)}
+#aiIn{flex:1;font:inherit;padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-width:0}
+.sugbox{margin-top:8px;padding:10px 12px;border:1px solid var(--water);border-radius:10px}
+.sugbox[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <h1>Greenhouse control</h1>
+    <p class="sub">Soil, air and water tank monitoring with automatic watering. Simulated sensors update every 2 seconds.</p>
+  </div>
+  <div class="row">
+    <label class="row" style="gap:6px"><input type="checkbox" id="auto" checked> Auto-watering</label>
+    <button class="ghost" id="speed">Speed: 1x</button>
+  </div>
+</header>
+
+<div class="card alert" id="alert" role="alert"></div>
+
+<section class="env" id="env" aria-label="Environment"></section>
+<section class="zones" id="zones" aria-label="Plant zones"></section>
+
+<div class="cols">
+  <section class="card">
+    <h2>Soil moisture history</h2>
+    <div class="chart"><svg id="chart" viewBox="0 0 600 220" role="img" aria-label="Soil moisture over time"></svg></div>
+    <div id="legend" class="row" style="justify-content:flex-start;flex-wrap:wrap;font-size:13px;margin-top:6px"></div>
+  </section>
+  <section class="card set">
+    <h2>Water tank &amp; rules</h2>
+    <div class="row"><span id="tankTxt"></span><button class="ghost" id="refill">Refill tank</button></div>
+    <div class="tank"><i id="tankBar"></i></div>
+    <label>Water below <b id="vLow"></b></label>
+    <input type="range" id="low" min="10" max="60">
+    <label>Stop at <b id="vHigh"></b></label>
+    <input type="range" id="high" min="40" max="90">
+    <label>Max watering per zone per hour <b id="vMax"></b></label>
+    <input type="range" id="max" min="1" max="8">
+    <label>Skip watering above <b id="vHot"></b></label>
+    <input type="range" id="hot" min="28" max="45">
+  </section>
+</div>
+
+<section class="card" id="ai" style="margin-top:12px">
+  <div class="row" style="flex-wrap:wrap"><h2 style="margin:0">Ask the greenhouse</h2>
+    <div class="row"><button class="ghost" id="aiSuggest">Suggest settings</button><button class="ghost" id="aiReport">Status report</button></div></div>
+  <p class="sub" id="aiNote">Claude reads the live sensor data, rules and event log. Ask why something happened or what to change.</p>
+  <div id="chat" aria-live="polite"></div>
+  <div id="sug" class="sugbox" hidden></div>
+  <div class="row" style="margin-top:8px"><input id="aiIn" type="text" placeholder="Why was the basil watered so often?" aria-label="Question"><button id="aiSend">Ask</button></div>
+</section>
+
+<section class="card" style="margin-top:12px">
+  <h2>Event log</h2>
+  <ul id="log"><li>No events yet.</li></ul>
+</section>
+</main>
+
+<script>
+(function(){
+var zones=[
+ {name:"Tomatoes",plant:"Bed A, drip line",m:52,rate:1.3,color:"#c4631a",runs:[],on:false},
+ {name:"Basil",plant:"Bed B, drip line",m:58,rate:1.0,color:"#2f7a4a",runs:[],on:false},
+ {name:"Succulents",plant:"Shelf C, mister",m:34,rate:0.4,color:"#8a5fb0",runs:[],on:false},
+ {name:"Ferns",plant:"Corner D, mister",m:64,rate:1.6,color:"#1f7fb8",runs:[],on:false}
+];
+var S={temp:24,hum:55,light:40000,tank:100,tick:0,speed:1};
+var cfg={low:30,high:65,max:4,hot:38,auto:true};
+try{var saved=JSON.parse(localStorage.getItem("spw-cfg")||"null");if(saved)for(var k in saved)cfg[k]=saved[k];}catch(e){}
+var hist=zones.map(function(z){return [z.m];});
+var logs=[];
+var $=function(id){return document.getElementById(id);};
+function rnd(a){return (Math.random()-.5)*a;}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function stamp(){var d=new Date();return d.toTimeString().slice(0,8);}
+function log(t){logs.unshift({t:stamp(),m:t});logs=logs.slice(0,40);
+ $("log").innerHTML=logs.map(function(l){return "<li><time>"+l.t+"</time><span>"+l.m+"</span></li>";}).join("");}
+
+function water(z,manual){
+ if(z.on)return;
+ if(S.tank<5){log("Cannot water "+z.name+": tank is empty.");return;}
+ z.on=true;z.left=4;z.manual=manual;z.runs.push(S.tick);
+ log((manual?"Manual":"Auto")+" watering started: "+z.name+" ("+Math.round(z.m)+"% moisture).");
+}
+function runsLastHour(z){return z.runs.filter(function(t){return S.tick-t<1800;}).length;}
+
+function step(){
+ S.tick++;
+ var h=(S.tick/90)%24; // simulated day cycle
+ var sun=Math.max(0,Math.sin((h-6)/12*Math.PI));
+ S.temp=clamp(20+sun*14+rnd(.8),15,44);
+ S.hum=clamp(70-sun*30+rnd(2),25,90);
+ S.light=Math.round(clamp(sun*60000+rnd(1500),0,70000));
+ zones.forEach(function(z,i){
+  var evap=z.rate*(0.15+sun*0.35)*(S.temp/25)*(1.4-S.hum/100);
+  z.m=clamp(z.m-evap+rnd(.1),0,100);
+  if(z.on){z.m=clamp(z.m+6,0,100);S.tank=clamp(S.tank-1.1,0,100);z.left--;
+   if(S.tank<=0||(z.m>=cfg.high&&z.left<=0)||z.left<-6){z.on=false;log("Watering finished: "+z.name+" at "+Math.round(z.m)+"%.");}
+  }else if(cfg.auto&&z.m<cfg.low){
+   if(S.temp>cfg.hot){if(!z.skipLogged){log("Skipped "+z.name+": too hot ("+S.temp.toFixed(0)+"°C). Waiting for cooler air.");z.skipLogged=true;}}
+   else if(runsLastHour(z)>=cfg.max){if(!z.capLogged){log("Skipped "+z.name+": hourly limit reached.");z.capLogged=true;}}
+   else{z.skipLogged=z.capLogged=false;water(z,false);}
+  }
+  hist[i].push(z.m);if(hist[i].length>90)hist[i].shift();
+ });
+ render();
+}
+
+function render(){
+ var env=[["Air temperature",S.temp.toFixed(1)+"°C"],["Humidity",Math.round(S.hum)+"%"],["Light",(S.light/1000).toFixed(1)+" klux"],["Water tank",Math.round(S.tank)+"%"]];
+ $("env").innerHTML=env.map(function(e){return '<div class="card"><span>'+e[0]+'</span><b>'+e[1]+'</b></div>';}).join("");
+ $("zones").innerHTML=zones.map(function(z,i){
+  var dry=z.m<cfg.low;
+  return '<article class="card zone"><div class="row"><div><div class="name">'+z.name+'</div><div class="plant">'+z.plant+'</div></div>'+
+  '<span class="badge '+(z.on?"on":dry?"dry":"")+'">'+(z.on?"Watering":dry?"Dry":"OK")+'</span></div>'+
+  '<div class="gauge" role="img" aria-label="'+z.name+' soil moisture '+Math.round(z.m)+' percent"><div class="fill" style="height:'+z.m+'%"></div><div class="tick" style="bottom:'+cfg.low+'%"></div><div class="pct">'+Math.round(z.m)+'%</div></div>'+
+  '<div class="row"><span class="plant">'+runsLastHour(z)+' runs this hour</span><button data-i="'+i+'"'+(z.on?" disabled":"")+'>Water now</button></div></article>';
+ }).join("");
+ var tb=$("tankBar");tb.style.width=S.tank+"%";
+ $("tankTxt").textContent="Tank: "+Math.round(S.tank)+"% full (about "+Math.round(S.tank*0.5)+" L)";
+ var msgs=[];
+ if(S.tank<20)msgs.push("Water tank is low. Refill soon so zones can keep watering.");
+ zones.forEach(function(z){if(z.m<15)msgs.push(z.name+" is critically dry.");});
+ if(S.temp>cfg.hot)msgs.push("Air temperature is above "+cfg.hot+"°C. Automatic watering is paused.");
+ var a=$("alert");a.className="card alert"+(msgs.length?" show":"");a.innerHTML=msgs.join("<br>");
+ drawChart();
+}
+
+function drawChart(){
+ var W=600,H=220,p=28,s='';
+ [0,25,50,75,100].forEach(function(v){var y=H-p-(v/100)*(H-2*p);
+  s+='<line x1="'+p+'" x2="'+(W-8)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)"/><text x="2" y="'+(y+4)+'" font-size="11" fill="var(--mute)">'+v+'</text>';});
+ var ly=H-p-(cfg.low/100)*(H-2*p);
+ s+='<line x1="'+p+'" x2="'+(W-8)+'" y1="'+ly+'" y2="'+ly+'" stroke="var(--warn)" stroke-dasharray="5 4"/>';
+ zones.forEach(function(z,i){
+  var d=hist[i].map(function(v,j){var x=p+j*((W-p-8)/89),y=H-p-(v/100)*(H-2*p);return (j?"L":"M")+x.toFixed(1)+" "+y.toFixed(1);}).join(" ");
+  s+='<path d="'+d+'" fill="none" stroke="'+z.color+'" stroke-width="2"/>';
+ });
+ $("chart").innerHTML=s;
+ $("legend").innerHTML=zones.map(function(z){return '<span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+z.color+'"></span> '+z.name+'</span>';}).join("")+'<span style="color:var(--warn)">- - water threshold</span>';
+}
+
+function bind(id,key,suffix){
+ var el=$(id),out=$("v"+id.charAt(0).toUpperCase()+id.slice(1));
+ el.value=cfg[key];
+ function upd(){cfg[key]=+el.value;
+  if(key==="low"&&cfg.low>=cfg.high-5){cfg.high=cfg.low+5;$("high").value=cfg.high;$("vHigh").textContent=cfg.high+"%";}
+  if(key==="high"&&cfg.high<=cfg.low+5){cfg.low=cfg.high-5;$("low").value=cfg.low;$("vLow").textContent=cfg.low+"%";}
+  out.textContent=cfg[key]+suffix;
+  try{localStorage.setItem("spw-cfg",JSON.stringify(cfg));}catch(e){}
+  render();}
+ el.addEventListener("input",upd);out.textContent=cfg[key]+suffix;
+}
+bind("low","low","%");bind("high","high","%");bind("max","max"," runs");bind("hot","hot","°C");
+
+$("auto").checked=cfg.auto;
+$("auto").onchange=function(){cfg.auto=this.checked;log("Auto-watering turned "+(cfg.auto?"on":"off")+".");
+ try{localStorage.setItem("spw-cfg",JSON.stringify(cfg));}catch(e){}};
+$("zones").addEventListener("click",function(e){var b=e.target.closest("button");if(b&&!b.disabled){water(zones[+b.dataset.i],true);render();}});
+$("refill").onclick=function(){S.tank=100;log("Tank refilled to 100%.");render();};
+var timer;
+function start(){clearInterval(timer);timer=setInterval(step,2000/S.speed);}
+$("speed").onclick=function(){S.speed=S.speed===1?4:S.speed===4?10:1;this.textContent="Speed: "+S.speed+"x";start();};
+log("System started. "+zones.length+" zones online.");
+/* ---- AI integration (Claude via the viewer's sample capability) ---- */
+var sample=null,turns=[],busy=false;
+function aiEnable(on){["aiSend","aiSuggest","aiReport","aiIn"].forEach(function(id){$(id).disabled=!on;});}
+aiEnable(false);
+$("aiNote").textContent="Connecting to Claude...";
+try{if(window.claude&&claude.use){claude.use("sample").then(function(s){
+  sample=s;if(s){aiEnable(true);$("aiNote").textContent="Claude reads the live sensor data, rules and event log. Ask why something happened or what to change.";}
+  else $("aiNote").textContent="AI is not available in this view. Open the page signed in to claude.ai to use it.";
+}).catch(function(){$("aiNote").textContent="AI is not available in this view.";});}
+else $("aiNote").textContent="AI is not available in this view.";}catch(e){}
+
+function snapshot(){
+ return JSON.stringify({
+  time:stamp(),air_temp_c:+S.temp.toFixed(1),humidity_pct:Math.round(S.hum),light_lux:S.light,tank_pct:Math.round(S.tank),
+  rules:cfg,
+  zones:zones.map(function(z){return {name:z.name,plant:z.plant,moisture_pct:Math.round(z.m),watering_now:z.on,runs_last_hour:runsLastHour(z)};}),
+  recent_events:logs.slice(0,15).map(function(l){return l.t+" "+l.m;})
+ });
+}
+var SYS="You are the assistant inside a smart plant watering dashboard. Use only the JSON data given; do not invent readings. Be concise (under 120 words), practical, and plain-spoken. Hard safety limits (empty tank, heat cutoff, hourly cap) are enforced by the controller, so only suggest changing them, never claim to change them. ";
+function addMsg(cls,text){var d=document.createElement("div");d.className=cls;d.textContent=text;$("chat").appendChild(d);$("chat").scrollTop=1e6;return d;}
+function ask(q,shown){
+ if(!sample||busy)return;busy=true;aiEnable(false);
+ addMsg("u",shown||q);var out=addMsg("a","Thinking...");
+ turns.push({role:"user",content:q});
+ var send=turns.slice(-6).map(function(t,i,a){return i===a.length-1?{role:"user",content:SYS+"\n\nLive data:\n"+snapshot()+"\n\nUser: "+t.content}:t;});
+ sample(send,{cache:false,onText:function(r){out.textContent=r.text;$("chat").scrollTop=1e6;}}).then(function(r){
+  out.textContent=r.text;turns.push({role:"assistant",content:r.text});
+ }).catch(function(e){
+  turns.pop();out.textContent=e&&e.code==="rate_limited"?"Too many requests. Wait a moment and try again.":e&&e.code==="not_granted"?"Permission to use Claude was declined.":"Could not get an answer. Try again.";
+ }).then(function(){busy=false;aiEnable(true);});
+}
+$("aiSend").onclick=function(){var v=$("aiIn").value.trim();if(v){$("aiIn").value="";ask(v);}};
+$("aiIn").addEventListener("keydown",function(e){if(e.key==="Enter")$("aiSend").click();});
+$("aiReport").onclick=function(){ask("Give a short status report: what needs attention now, and one thing to watch.","Status report");};
+$("aiSuggest").onclick=function(){
+ if(!sample||busy)return;busy=true;aiEnable(false);var box=$("sug");box.hidden=false;box.textContent="Analyzing...";
+ var p=SYS+"\n\nLive data:\n"+snapshot()+"\n\nSuggest better watering rules. Return only JSON: {\"low\":int 10-60,\"high\":int 40-90 (at least low+5),\"max\":int 1-8,\"hot\":int 28-45,\"reason\":string under 40 words}.";
+ sample.json(p,{cache:false}).then(function(j){
+  var n={low:clamp(Math.round(j.low),10,60),high:clamp(Math.round(j.high),40,90),max:clamp(Math.round(j.max),1,8),hot:clamp(Math.round(j.hot),28,45)};
+  if(n.high<n.low+5)n.high=Math.min(90,n.low+5);
+  box.innerHTML="";var t=document.createElement("div");
+  t.textContent="Suggested: water below "+n.low+"%, stop at "+n.high+"%, max "+n.max+" runs/hour, skip above "+n.hot+"°C. "+String(j.reason||"");
+  var b=document.createElement("button");b.textContent="Apply settings";b.style.marginTop="8px";
+  b.onclick=function(){for(var k in n){cfg[k]=n[k];$(k).value=n[k];}
+   $("vLow").textContent=cfg.low+"%";$("vHigh").textContent=cfg.high+"%";$("vMax").textContent=cfg.max+" runs";$("vHot").textContent=cfg.hot+"°C";
+   try{localStorage.setItem("spw-cfg",JSON.stringify(cfg));}catch(e){}
+   log("AI-suggested settings applied.");box.hidden=true;render();};
+  box.appendChild(t);box.appendChild(b);
+ }).catch(function(){box.textContent="Could not get a suggestion. Try again.";}).then(function(){busy=false;aiEnable(true);});
+};
+
+render();start();
+})();
+</script>
+</body>
+</html>
